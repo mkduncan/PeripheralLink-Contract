@@ -33,6 +33,11 @@ jobs:
         run: |
           clang -std=c11 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Iinclude -Ivectors src/pl_contract_wire.c tests/test_contract.c -o /tmp/test_contract_asan
           /tmp/test_contract_asan
+      - name: Build & Run Bounded libFuzzer Smoke Campaign (ASan + UBSan)
+        run: |
+          cmake -S . -B build/clang-fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPL_CONTRACT_BUILD_FUZZ=ON
+          cmake --build build/clang-fuzz --target fuzz_contract -j 4
+          ./build/clang-fuzz/fuzz_contract -runs=25000 -max_total_time=20
 
   windows-msvc:
     name: Windows MSVC ${{ matrix.arch }}
@@ -49,6 +54,8 @@ jobs:
       - name: Configure, Build & Test
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           cmake -S . -B build/msvc-${{ matrix.arch }} -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/msvc-${{ matrix.arch }}
           ctest --test-dir build/msvc-${{ matrix.arch }} --output-on-failure
