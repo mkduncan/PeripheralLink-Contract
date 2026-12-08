@@ -42,6 +42,7 @@ if(PL_CONTRACT_BUILD_TESTS)
 endif()
 
 if(PL_CONTRACT_BUILD_FUZZ AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+    target_compile_options(peripherallink_contract PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
     add_executable(fuzz_contract tests/fuzz_contract.c)
     target_link_libraries(fuzz_contract PRIVATE peripherallink_contract)
     target_compile_options(fuzz_contract PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
@@ -56,6 +57,7 @@ install(TARGETS peripherallink_contract
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES vectors/conformance_vectors.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/pl_contract)
 install(EXPORT PeripheralLinkContractTargets
     FILE PeripheralLinkContractTargets.cmake
     NAMESPACE PeripheralLink::

@@ -96,6 +96,56 @@ typedef struct PlNetImpairmentPayload {
     uint32_t rate_kbps;
 } PlNetImpairmentPayload;
 
+#define PL_PING_PAYLOAD_SIZE 16u
+typedef struct PlPingPayload {
+    uint64_t client_timestamp_ns;
+    uint64_t server_timestamp_ns;
+} PlPingPayload;
+
+#define PL_DEVICE_CREATE_FIXED_SIZE 16u
+#define PL_DEVICE_CREATE_MAX_NAME   128u
+typedef struct PlDeviceCreateReq {
+    uint16_t family_id;
+    uint16_t flags;
+    uint32_t name_len;
+    uint32_t config_len;
+    uint32_t reserved;
+} PlDeviceCreateReq;
+
+#define PL_DEVICE_REMOVE_SIZE 16u
+#define PL_DEVICE_REMOVE_FLAG_SURPRISE UINT32_C(0x00000001)
+typedef struct PlDeviceRemoveReq {
+    uint64_t device_id;
+    uint32_t flags;
+    uint32_t reserved;
+} PlDeviceRemoveReq;
+
+#define PL_NET_LINK_STATE_SIZE 12u
+#define PL_NET_MTU_MIN 68u
+#define PL_NET_MTU_MAX 9000u
+typedef struct PlNetLinkStatePayload {
+    uint8_t  link_up;
+    uint8_t  reserved[3];
+    uint32_t mtu;
+    uint32_t speed_mbps;
+} PlNetLinkStatePayload;
+
+#define PL_USB_DETACH_SIZE 8u
+#define PL_USB_DETACH_FLAG_SURPRISE UINT32_C(0x00000001)
+typedef struct PlUsbDetachPayload {
+    uint8_t  port_index;
+    uint8_t  reserved[3];
+    uint32_t flags;
+} PlUsbDetachPayload;
+
+#define PL_USB_STALL_SIZE 8u
+typedef struct PlUsbStallPayload {
+    uint8_t  endpoint_address;
+    uint8_t  stalled;
+    uint16_t reserved;
+    uint32_t flags;
+} PlUsbStallPayload;
+
 /* Checked arithmetic & CRC-32 helpers (freestanding C11) */
 bool pl_checked_add_size(size_t a, size_t b, size_t* out);
 bool pl_checked_add_u32(uint32_t a, uint32_t b, uint32_t* out);
@@ -159,6 +209,26 @@ PlContractStatus pl_fault_inject_decode(const uint8_t* in, size_t len, PlFaultIn
 
 PlContractStatus pl_net_impairment_encode(const PlNetImpairmentPayload* in, uint8_t* out, size_t cap);
 PlContractStatus pl_net_impairment_decode(const uint8_t* in, size_t len, PlNetImpairmentPayload* out);
+
+PlContractStatus pl_ping_encode(const PlPingPayload* in, uint8_t* out, size_t cap);
+PlContractStatus pl_ping_decode(const uint8_t* in, size_t len, PlPingPayload* out);
+
+PlContractStatus pl_device_create_encode(const PlDeviceCreateReq* in, const uint8_t* name,
+                                         uint8_t* out, size_t cap, size_t* out_written);
+PlContractStatus pl_device_create_decode(const uint8_t* in, size_t len, PlDeviceCreateReq* out,
+                                         const uint8_t** out_name);
+
+PlContractStatus pl_device_remove_encode(const PlDeviceRemoveReq* in, uint8_t* out, size_t cap);
+PlContractStatus pl_device_remove_decode(const uint8_t* in, size_t len, PlDeviceRemoveReq* out);
+
+PlContractStatus pl_net_link_state_encode(const PlNetLinkStatePayload* in, uint8_t* out, size_t cap);
+PlContractStatus pl_net_link_state_decode(const uint8_t* in, size_t len, PlNetLinkStatePayload* out);
+
+PlContractStatus pl_usb_detach_encode(const PlUsbDetachPayload* in, uint8_t* out, size_t cap);
+PlContractStatus pl_usb_detach_decode(const uint8_t* in, size_t len, PlUsbDetachPayload* out);
+
+PlContractStatus pl_usb_stall_encode(const PlUsbStallPayload* in, uint8_t* out, size_t cap);
+PlContractStatus pl_usb_stall_decode(const uint8_t* in, size_t len, PlUsbStallPayload* out);
 
 /* Bounded UTF-8 string validation (no embedded NUL, no C0 control chars unless allowed) */
 PlContractStatus pl_validate_bounded_str(const uint8_t* bytes,

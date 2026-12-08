@@ -190,12 +190,113 @@ static void test_ioctl_codes_unconditional(void) {
     EXPECT_EQ(PL_IOCTL_CANCEL_ALL_CODE, IOCTL_PL_CANCEL_ALL);
 }
 
+static void test_additional_payloads_and_utf8(void) {
+    /* Encoder must reject unsupported version_major so it never emits frames decoder rejects */
+    PlContractHeader bad_ver;
+    uint8_t dummy_frame[PL_CONTRACT_HEADER_SIZE];
+    pl_contract_header_init(&bad_ver, PL_FAMILY_CONTROL, PL_OP_PING, 1u, 1u, 0u);
+    bad_ver.version_major = 99u;
+    EXPECT_EQ(pl_contract_encode_frame(&bad_ver, NULL, 0u, dummy_frame, sizeof(dummy_frame), NULL),
+              PL_CSTATUS_VERSION_MISMATCH);
+
+    /* Golden header wire prefix: magic 0x504C4B31u -> LE bytes 31 4B 4C 50, v1.0, hdr_size 64 */
+    PlContractHeader good_hdr;
+    size_t wlen = 0u;
+    pl_contract_header_init(&good_hdr, PL_FAMILY_CONTROL, PL_OP_PING, 1u, 2u, 3u);
+    EXPECT_EQ(pl_contract_encode_frame(&good_hdr, NULL, 0u, dummy_frame, sizeof(dummy_frame), &wlen), PL_CSTATUS_OK);
+    EXPECT_EQ(wlen, 64u);
+    EXPECT_EQ(dummy_frame[0], 0x31u);
+    EXPECT_EQ(dummy_frame[1], 0x4Bu);
+    EXPECT_EQ(dummy_frame[2], 0x4Cu);
+    EXPECT_EQ(dummy_frame[3], 0x50u);
+    EXPECT_EQ(dummy_frame[4], 0x01u);
+    EXPECT_EQ(dummy_frame[8], 0x40u);
+
+    /* PING codec */
+    PlPingPayload ping_in = {123456789ull, 987654321ull}, ping_out = {0, 0};
+    uint8_t pbuf[PL_PING_PAYLOAD_SIZE];
+    EXPECT_EQ(pl_ping_encode(&ping_in, pbuf, sizeof(pbuf)), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_ping_decode(pbuf, sizeof(pbuf), &ping_out), PL_CSTATUS_OK);
+    EXPECT_EQ(ping_out.client_timestamp_ns, 123456789ull);
+    EXPECT_EQ(ping_out.server_timestamp_ns, 987654321ull);
+
+    /* DEVICE_CREATE codec + UTF-8 name check */
+    PlDeviceCreateReq dc_in = {PL_FAMILY_SERIAL, 1u, 6u, 0u, 0u}, dc_out = {0, 0, 0, 0, 0};
+    const uint8_t dc_name[] = "vcom-1";
+    const uint8_t* dec_name = NULL;
+    uint8_t dcbuf[PL_DEVICE_CREATE_FIXED_SIZE + 16u];
+    size_t dc_written = 0u;
+    EXPECT_EQ(pl_device_create_encode(&dc_in, dc_name, dcbuf, sizeof(dcbuf), &dc_written), PL_CSTATUS_OK);
+    EXPECT_EQ(dc_written, PL_DEVICE_CREATE_FIXED_SIZE + 6u);
+    EXPECT_EQ(pl_device_create_decode(dcbuf, dc_written, &dc_out, &dec_name), PL_CSTATUS_OK);
+    EXPECT_EQ(dc_out.family_id, PL_FAMILY_SERIAL);
+    EXPECT_EQ(memcmp(dec_name, dc_name, 6u), 0);
+
+    /* DEVICE_REMOVE, NET_LINK_STATE, USB_DETACH, USB_STALL codecs */
+    PlDeviceRemoveReq dr_in = {42u, PL_DEVICE_REMOVE_FLAG_SURPRISE, 0u}, dr_out = {0, 0, 0};
+    uint8_t drbuf[PL_DEVICE_REMOVE_SIZE];
+    EXPECT_EQ(pl_device_remove_encode(&dr_in, drbuf, sizeof(drbuf)), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_device_remove_decode(drbuf, sizeof(drbuf), &dr_out), PL_CSTATUS_OK);
+    EXPECT_EQ(dr_out.device_id, 42u);
+    EXPECT_EQ(dr_out.flags, PL_DEVICE_REMOVE_FLAG_SURPRISE);
+
+    PlNetLinkStatePayload nl_in = {1u, {0, 0, 0}, 1500u, 1000u}, nl_out = {0, {0, 0, 0}, 0u, 0u};
+    uint8_t nlbuf[PL_NET_LINK_STATE_SIZE];
+    EXPECT_EQ(pl_net_link_state_encode(&nl_in, nlbuf, sizeof(nlbuf)), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_net_link_state_decode(nlbuf, sizeof(nlbuf), &nl_out), PL_CSTATUS_OK);
+    EXPECT_EQ(nl_out.link_up, 1u);
+    EXPECT_EQ(nl_out.mtu, 1500u);
+    EXPECT_EQ(nl_out.speed_mbps, 1000u);
+    nl_in.mtu = 40u;
+    EXPECT_EQ(pl_net_link_state_encode(&nl_in, nlbuf, sizeof(nlbuf)), PL_CSTATUS_INVALID_ARG);
+
+    PlUsbDetachPayload ud_in = {2u, {0, 0, 0}, PL_USB_DETACH_FLAG_SURPRISE}, ud_out = {0, {0, 0, 0}, 0u};
+    uint8_t udbuf[PL_USB_DETACH_SIZE];
+    EXPECT_EQ(pl_usb_detach_encode(&ud_in, udbuf, sizeof(udbuf)), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_usb_detach_decode(udbuf, sizeof(udbuf), &ud_out), PL_CSTATUS_OK);
+    EXPECT_EQ(ud_out.port_index, 2u);
+    EXPECT_EQ(ud_out.flags, PL_USB_DETACH_FLAG_SURPRISE);
+
+    PlUsbStallPayload us_in = {0x81u, 1u, 0u, 0u}, us_out = {0u, 0u, 0u, 0u};
+    uint8_t usbuf[PL_USB_STALL_SIZE];
+    EXPECT_EQ(pl_usb_stall_encode(&us_in, usbuf, sizeof(usbuf)), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_usb_stall_decode(usbuf, sizeof(usbuf), &us_out), PL_CSTATUS_OK);
+    EXPECT_EQ(us_out.endpoint_address, 0x81u);
+    EXPECT_EQ(us_out.stalled, 1u);
+
+    /* RFC 3629 Table 3-7 UTF-8 test vectors */
+    const uint8_t u_valid_2[] = {0xC3u, 0xA9u};                         /* U+00E9 */
+    const uint8_t u_valid_3[] = {0xE2u, 0x82u, 0xACu};                  /* U+20AC */
+    const uint8_t u_valid_4[] = {0xF0u, 0x9Fu, 0x9Au, 0x80u};           /* U+1F680 */
+    const uint8_t u_overlong_2[] = {0xC0u, 0x80u};                      /* overlong NUL */
+    const uint8_t u_overlong_3[] = {0xE0u, 0x80u, 0xAFu};               /* overlong '/' */
+    const uint8_t u_overlong_4[] = {0xF0u, 0x80u, 0x80u, 0xAFu};        /* overlong '/' */
+    const uint8_t u_surrogate[]  = {0xEDu, 0xA0u, 0x80u};               /* U+D800 */
+    const uint8_t u_above_max[]  = {0xF4u, 0x90u, 0x80u, 0x80u};        /* U+110000 */
+    const uint8_t u_c1_ctrl[]    = {0xC2u, 0x85u};                      /* U+0085 C1 */
+    const uint8_t u_trunc_3[]    = {0xE2u, 0x82u};                      /* truncated 3-byte */
+    const uint8_t u_lone_cont[]  = {0x80u};                             /* stray continuation */
+
+    EXPECT_EQ(pl_validate_bounded_str(u_valid_2, sizeof(u_valid_2), 16u, false), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_validate_bounded_str(u_valid_3, sizeof(u_valid_3), 16u, false), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_validate_bounded_str(u_valid_4, sizeof(u_valid_4), 16u, false), PL_CSTATUS_OK);
+    EXPECT_EQ(pl_validate_bounded_str(u_overlong_2, sizeof(u_overlong_2), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_overlong_3, sizeof(u_overlong_3), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_overlong_4, sizeof(u_overlong_4), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_surrogate, sizeof(u_surrogate), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_above_max, sizeof(u_above_max), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_c1_ctrl, sizeof(u_c1_ctrl), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_trunc_3, sizeof(u_trunc_3), 16u, false), PL_CSTATUS_INVALID_ARG);
+    EXPECT_EQ(pl_validate_bounded_str(u_lone_cont, sizeof(u_lone_cont), 16u, false), PL_CSTATUS_INVALID_ARG);
+}
+
 int main(void) {
     test_crc32_and_checked_math();
     test_hello_vector_and_negotiation();
     test_frame_roundtrip_and_corruption();
     test_family_payload_codecs();
     test_ioctl_codes_unconditional();
+    test_additional_payloads_and_utf8();
 
     if (g_failures > 0) {
         fprintf(stderr, "CONTRACT CONFORMANCE FAILED: %d failures\n", g_failures);

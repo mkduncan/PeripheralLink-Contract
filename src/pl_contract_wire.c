@@ -152,6 +152,9 @@ PlContractStatus pl_contract_encode_frame(const PlContractHeader* hdr,
     if (hdr == NULL || out_buf == NULL) {
         return PL_CSTATUS_INVALID_ARG;
     }
+    if (hdr->version_major != PL_CONTRACT_VERSION_MAJOR) {
+        return PL_CSTATUS_VERSION_MISMATCH;
+    }
     if (payload_len > 0 && payload == NULL) {
         return PL_CSTATUS_INVALID_ARG;
     }
@@ -616,6 +619,162 @@ PlContractStatus pl_net_impairment_decode(const uint8_t* in, size_t len, PlNetIm
     out->delay_us = pl_le32_read(in + 12);
     out->jitter_us = pl_le32_read(in + 16);
     out->rate_kbps = pl_le32_read(in + 20);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_ping_encode(const PlPingPayload* in, uint8_t* out, size_t cap) {
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (cap < PL_PING_PAYLOAD_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    pl_le64_write(out + 0, in->client_timestamp_ns);
+    pl_le64_write(out + 8, in->server_timestamp_ns);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_ping_decode(const uint8_t* in, size_t len, PlPingPayload* out) {
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (len < PL_PING_PAYLOAD_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    out->client_timestamp_ns = pl_le64_read(in + 0);
+    out->server_timestamp_ns = pl_le64_read(in + 8);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_device_create_encode(const PlDeviceCreateReq* in, const uint8_t* name,
+                                         uint8_t* out, size_t cap, size_t* out_written) {
+    size_t total = 0u;
+    PlContractStatus st;
+    if (in == NULL || out == NULL || in->reserved != 0u) return PL_CSTATUS_INVALID_ARG;
+    if (in->name_len > 0u && name == NULL) return PL_CSTATUS_INVALID_ARG;
+    st = pl_validate_bounded_str(name, (size_t)in->name_len, PL_DEVICE_CREATE_MAX_NAME, false);
+    if (st != PL_CSTATUS_OK) return st;
+    if (!pl_checked_add_size(PL_DEVICE_CREATE_FIXED_SIZE, (size_t)in->name_len, &total)) {
+        return PL_CSTATUS_OVERFLOW;
+    }
+    if (cap < total) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    pl_le16_write(out + 0, in->family_id);
+    pl_le16_write(out + 2, in->flags);
+    pl_le32_write(out + 4, in->name_len);
+    pl_le32_write(out + 8, in->config_len);
+    pl_le32_write(out + 12, 0u);
+    if (in->name_len > 0u) {
+        pl_copy_bytes(out + PL_DEVICE_CREATE_FIXED_SIZE, name, (size_t)in->name_len);
+    }
+    if (out_written != NULL) *out_written = total;
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_device_create_decode(const uint8_t* in, size_t len, PlDeviceCreateReq* out,
+                                         const uint8_t** out_name) {
+    uint32_t name_len, config_len, reserved;
+    size_t need = 0u;
+    PlContractStatus st;
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (len < PL_DEVICE_CREATE_FIXED_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    name_len = pl_le32_read(in + 4);
+    config_len = pl_le32_read(in + 8);
+    reserved = pl_le32_read(in + 12);
+    if (reserved != 0u) return PL_CSTATUS_INVALID_ARG;
+    if (!pl_checked_add_size(PL_DEVICE_CREATE_FIXED_SIZE, (size_t)name_len, &need)) {
+        return PL_CSTATUS_OVERFLOW;
+    }
+    if (need > len) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    st = pl_validate_bounded_str(in + PL_DEVICE_CREATE_FIXED_SIZE, (size_t)name_len, PL_DEVICE_CREATE_MAX_NAME, false);
+    if (st != PL_CSTATUS_OK) return st;
+    out->family_id = pl_le16_read(in + 0);
+    out->flags = pl_le16_read(in + 2);
+    out->name_len = name_len;
+    out->config_len = config_len;
+    out->reserved = 0u;
+    if (out_name != NULL) *out_name = (name_len > 0u) ? (in + PL_DEVICE_CREATE_FIXED_SIZE) : NULL;
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_device_remove_encode(const PlDeviceRemoveReq* in, uint8_t* out, size_t cap) {
+    if (in == NULL || out == NULL || in->reserved != 0u) return PL_CSTATUS_INVALID_ARG;
+    if ((in->flags & ~PL_DEVICE_REMOVE_FLAG_SURPRISE) != 0u) return PL_CSTATUS_INVALID_ARG;
+    if (cap < PL_DEVICE_REMOVE_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    pl_le64_write(out + 0, in->device_id);
+    pl_le32_write(out + 8, in->flags);
+    pl_le32_write(out + 12, 0u);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_device_remove_decode(const uint8_t* in, size_t len, PlDeviceRemoveReq* out) {
+    uint32_t flags, reserved;
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (len < PL_DEVICE_REMOVE_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    flags = pl_le32_read(in + 8);
+    reserved = pl_le32_read(in + 12);
+    if (reserved != 0u || (flags & ~PL_DEVICE_REMOVE_FLAG_SURPRISE) != 0u) return PL_CSTATUS_INVALID_ARG;
+    out->device_id = pl_le64_read(in + 0);
+    out->flags = flags;
+    out->reserved = 0u;
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_net_link_state_encode(const PlNetLinkStatePayload* in, uint8_t* out, size_t cap) {
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (in->mtu != 0u && (in->mtu < PL_NET_MTU_MIN || in->mtu > PL_NET_MTU_MAX)) return PL_CSTATUS_INVALID_ARG;
+    if (cap < PL_NET_LINK_STATE_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    out[0] = in->link_up ? 1u : 0u;
+    out[1] = 0u; out[2] = 0u; out[3] = 0u;
+    pl_le32_write(out + 4, in->mtu);
+    pl_le32_write(out + 8, in->speed_mbps);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_net_link_state_decode(const uint8_t* in, size_t len, PlNetLinkStatePayload* out) {
+    uint32_t mtu;
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (len < PL_NET_LINK_STATE_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    mtu = pl_le32_read(in + 4);
+    if (mtu != 0u && (mtu < PL_NET_MTU_MIN || mtu > PL_NET_MTU_MAX)) return PL_CSTATUS_INVALID_ARG;
+    out->link_up = (in[0] != 0u) ? 1u : 0u;
+    out->reserved[0] = 0u; out->reserved[1] = 0u; out->reserved[2] = 0u;
+    out->mtu = mtu;
+    out->speed_mbps = pl_le32_read(in + 8);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_usb_detach_encode(const PlUsbDetachPayload* in, uint8_t* out, size_t cap) {
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if ((in->flags & ~PL_USB_DETACH_FLAG_SURPRISE) != 0u) return PL_CSTATUS_INVALID_ARG;
+    if (cap < PL_USB_DETACH_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    out[0] = in->port_index;
+    out[1] = 0u; out[2] = 0u; out[3] = 0u;
+    pl_le32_write(out + 4, in->flags);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_usb_detach_decode(const uint8_t* in, size_t len, PlUsbDetachPayload* out) {
+    uint32_t flags;
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (len < PL_USB_DETACH_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    flags = pl_le32_read(in + 4);
+    if ((flags & ~PL_USB_DETACH_FLAG_SURPRISE) != 0u) return PL_CSTATUS_INVALID_ARG;
+    out->port_index = in[0];
+    out->reserved[0] = 0u; out->reserved[1] = 0u; out->reserved[2] = 0u;
+    out->flags = flags;
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_usb_stall_encode(const PlUsbStallPayload* in, uint8_t* out, size_t cap) {
+    if (in == NULL || out == NULL || in->reserved != 0u) return PL_CSTATUS_INVALID_ARG;
+    if (cap < PL_USB_STALL_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    out[0] = in->endpoint_address;
+    out[1] = in->stalled ? 1u : 0u;
+    pl_le16_write(out + 2, 0u);
+    pl_le32_write(out + 4, in->flags);
+    return PL_CSTATUS_OK;
+}
+
+PlContractStatus pl_usb_stall_decode(const uint8_t* in, size_t len, PlUsbStallPayload* out) {
+    if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
+    if (len < PL_USB_STALL_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    if (pl_le16_read(in + 2) != 0u) return PL_CSTATUS_INVALID_ARG;
+    out->endpoint_address = in[0];
+    out->stalled = (in[1] != 0u) ? 1u : 0u;
+    out->reserved = 0u;
+    out->flags = pl_le32_read(in + 4);
     return PL_CSTATUS_OK;
 }
 
