@@ -180,11 +180,22 @@ static void test_family_payload_codecs(void) {
     EXPECT_TRUE(strcmp(pl_cstatus_name(PL_CSTATUS_STALLED), "STALLED") == 0);
 }
 
+static void test_ioctl_codes_unconditional(void) {
+    /* Must be defined even when <windows.h>/<ntddk.h> is NOT included before pl_contract_ioctl.h */
+    EXPECT_EQ(IOCTL_PL_TRANSACT,   0x8022E000u);
+    EXPECT_EQ(IOCTL_PL_POLL_EVENT, 0x8022E004u);
+    EXPECT_EQ(IOCTL_PL_CANCEL_ALL, 0x8022E008u);
+    EXPECT_EQ(PL_IOCTL_TRANSACT_CODE,   IOCTL_PL_TRANSACT);
+    EXPECT_EQ(PL_IOCTL_POLL_EVENT_CODE, IOCTL_PL_POLL_EVENT);
+    EXPECT_EQ(PL_IOCTL_CANCEL_ALL_CODE, IOCTL_PL_CANCEL_ALL);
+}
+
 int main(void) {
     test_crc32_and_checked_math();
     test_hello_vector_and_negotiation();
     test_frame_roundtrip_and_corruption();
     test_family_payload_codecs();
+    test_ioctl_codes_unconditional();
 
     if (g_failures > 0) {
         fprintf(stderr, "CONTRACT CONFORMANCE FAILED: %d failures\n", g_failures);
