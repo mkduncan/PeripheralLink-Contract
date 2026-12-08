@@ -1,0 +1,57 @@
+name: PeripheralLink-Contract CI (Freestanding C99/C11)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-freestanding-and-sanitizers:
+    name: Linux GCC & Clang Freestanding C99/C11 + ASan/UBSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja & Clang
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang
+      - name: Verify Freestanding C99 & C11 (-Werror)
+        run: |
+          gcc -std=c99 -ffreestanding -O2 -Wall -Wextra -Wpedantic -Werror -Wconversion -Iinclude -c src/pl_contract_wire.c -o /tmp/c99_gcc.o
+          gcc -std=c11 -ffreestanding -O2 -Wall -Wextra -Wpedantic -Werror -Wconversion -Iinclude -c src/pl_contract_wire.c -o /tmp/c11_gcc.o
+          clang -std=c99 -ffreestanding -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude -c src/pl_contract_wire.c -o /tmp/c99_clang.o
+          clang -std=c11 -ffreestanding -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude -c src/pl_contract_wire.c -o /tmp/c11_clang.o
+      - name: Build & Test Conformance Vectors (ASan + UBSan)
+        run: |
+          clang -std=c11 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Iinclude -Ivectors src/pl_contract_wire.c tests/test_contract.c -o /tmp/test_contract_asan
+          /tmp/test_contract_asan
+
+  windows-msvc:
+    name: Windows MSVC ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [ x64, x86 ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Configure, Build & Test
+        shell: pwsh
+        run: |
+          cmake -S . -B build/msvc-${{ matrix.arch }} -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/msvc-${{ matrix.arch }}
+          ctest --test-dir build/msvc-${{ matrix.arch }} --output-on-failure
+
+  macos-clang:
+    name: macOS Clang Freestanding
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          clang -std=c11 -ffreestanding -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude -c src/pl_contract_wire.c -o /tmp/c11_mac.o
+          clang -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -Ivectors src/pl_contract_wire.c tests/test_contract.c -o /tmp/test_contract_mac
+          /tmp/test_contract_mac
