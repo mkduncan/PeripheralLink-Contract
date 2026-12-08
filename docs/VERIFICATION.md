@@ -1,12 +1,20 @@
 # Verification Ledger — `PeripheralLink-Contract` (`v0.1.0`)
 
-Every build and test run cited for `PeripheralLink-Contract` is recorded below from clean, committed trees. Local runs replace cloud CI workflows.
+Every build and test run cited for `PeripheralLink-Contract` is recorded below from clean, committed trees. On `2026-12-08`, GitHub Actions was re-enabled on `mkduncan/PeripheralLink-Contract` (`gh api repos/mkduncan/PeripheralLink-Contract/actions/permissions` -> `"enabled": true`) on standard free GitHub-hosted runners only.
 
 **Host Machine:** Windows 10 Pro x64 (`Intel Core i5-1135G7`, 4C/8T) + WSL2 Ubuntu 26.04 LTS (`Linux 6.18.58.1-microsoft-standard-WSL2 x86_64`). All timings are host-specific and provisional.
 
 ---
 
-## 1. Recorded Clean-Tree Verification Runs (`2026-12-07`, Commit `482c7a5`)
+## 1. Recorded GitHub Actions CI Runs (`2026-12-08`, Standard Free Hosted Runners)
+
+| Run | Branch / Commit | Workflow / Jobs | Toolchain & Runners | Date | Counts (Pass / Fail / Skip) | Fidelity Established | CI Run URL |
+|---|---|---|---|---|---|---|---|
+| **Baseline CI (`ci.yml`)** | `ci/baseline` (`2529db0`; code identical to published `main` `e43d1a8`, workflow-only diff replacing retired `macos-14` -> `macos-15`) | 4 jobs: Linux GCC & Clang Freestanding C99/C11 + ASan/UBSan (`43 s`), Windows MSVC x64 (`25 s`), Windows MSVC x86 (`29 s`), macOS Clang Freestanding (`6 s`) | `ubuntu-24.04` (GCC + Clang), `windows-latest` (MSVC `19.52.37029` x64 & x86), `macos-15` (AppleClang) | 2026-12-08 | **4 / 0 / 0 jobs** (`contract_conformance` `1/1` on all 4 jobs; C99 & C11 freestanding `-Werror` PASS; Linux Clang ASan/UBSan PASS; macOS arm64 PASS) | **Freestanding C99/C11 + ASan/UBSan + cross-OS/arch unit validation** | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48174948557 |
+
+---
+
+## 2. Recorded Local Clean-Tree Verification Runs (`2026-12-07`, Commit `482c7a5`)
 
 | Run | Commit | Command | Toolchain & Version | Machine / Env | Date | Duration | Counts (Pass / Fail / Skip) | Fidelity Established | Log Path (local, gitignored) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -17,7 +25,7 @@ Every build and test run cited for `PeripheralLink-Contract` is recorded below f
 
 ---
 
-## 2. Conformance Defect Reproduction & Revert Proofs (Scratch Worktrees)
+## 3. Conformance Defect Reproduction & Revert Proofs (Scratch Worktrees)
 
 Each conformance fix was verified by reverting only the production code change in an isolated detached scratch worktree while keeping the new guarding test:
 
@@ -28,11 +36,10 @@ Each conformance fix was verified by reverting only the production code change i
 
 ---
 
-## 3. Blocked & Open Runs (Explicit)
+## 4. Blocked & Open Runs (Explicit)
 
 | Target / Run | Status | Reason Blocked / Open |
 |---|---|---|
-| **Windows WDK Kernel/UMDF Compilation** | **Blocked** | Windows Driver Kit (WDK 10.0.26100) is absent on this host. |
+| **Windows WDK Kernel/UMDF Compilation** | **Blocked** | Windows Driver Kit (WDK) is absent on host and dropped from `windows-2025` runner images. |
 | **Linux Kernel Module (Kbuild `-nostdinc`) Compilation** | **Blocked / Not Implemented** | No Kbuild file or `<linux/types.h>` kernel header shim exists yet. |
-| **macOS Compilation** | **Blocked** | No macOS host available. |
-| **Sustained Coverage-Guided LibFuzzer Campaign (`fuzz_contract`)** | **Open** | `-fsanitize=fuzzer-no-link` instrumentation is wired under `PL_CONTRACT_BUILD_FUZZ=ON`; a sustained corpus-tracked fuzz run remains to be scheduled. |
+| **Sustained Coverage-Guided LibFuzzer Campaign (`fuzz_contract`)** | **Open** | `-fsanitize=fuzzer-no-link` instrumentation is wired under `PL_CONTRACT_BUILD_FUZZ=ON`; harness extension and CI run remain open. |
