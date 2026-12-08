@@ -70,57 +70,55 @@ All multi-byte integers on the wire are encoded in **explicit little-endian** by
 
 | `op_code` | Name | Payload |
 |---:|---|---|
-| `0x0001` | `PL_OP_HELLO` | `PlHelloPayload` (20 bytes): `min_major`, `max_major`, `preferred_minor`, `fidelity_level` (`1..4`), `capability_mask`, `max_payload_bytes`, `reserved` (`0`) |
-| `0x0002` | `PL_OP_PING` | `uint64_t timestamp_ns` -> echoed with driver monotonic timestamp |
-| `0x0003` | `PL_OP_CANCEL` | `PlCancelPayload`: `uint64_t target_request_id` -> cancels matching in-flight request deterministically |
-| `0x0004` | `PL_OP_DEVICE_CREATE` | `PlDeviceCreateReq`: family, device flags, bounded UTF-8 name/config descriptor -> returns `device_id`, `device_generation`, OS device path |
-| `0x0005` | `PL_OP_DEVICE_REMOVE` | `PlDeviceRemoveReq`: `device_id`, `surprise_removal` flag -> completes pending I/O with `PL_CSTATUS_DEVICE_REMOVED` |
-| `0x0006` | `PL_OP_DEVICE_LIST` | Empty -> bounded array of `PlDeviceInfo` records |
-| `0x0007` | `PL_OP_QUERY_CAPS` | `family_id` -> `PlCapabilityDesc` (bitmask, max payload, max concurrent ops, fidelity level V1..V4) |
-| `0x0008` | `PL_OP_FAULT_INJECT` | `PlFaultInjectReq`: target device, fault code, seed, duration/probability -> activates bounded driver-level fault |
-| `0x0009` | `PL_OP_SESSION_CLOSE` | Graceful teardown; cancels all requests owned by `session_id` |
+| `0x0001` | `PL_OP_HELLO` | `PlHelloPayload` (`24` bytes, naturally aligned): `min_major` (`uint16_t`, offset `0`), `max_major` (`uint16_t`, offset `2`), `preferred_minor` (`uint16_t`, offset `4`), `reserved` (`uint16_t`, offset `6`, must be `0`), `max_payload_bytes` (`uint32_t`, offset `8`), `fidelity_level` (`uint32_t`, offset `12`, `1..4`), `capability_mask` (`uint64_t`, offset `16`) |
+| `0x0002` | `PL_OP_PING` | `PlPingPayload` (`16` bytes): `client_timestamp_ns` (`uint64_t`), `server_timestamp_ns` (`uint64_t`) |
+| `0x0003` | `PL_OP_CANCEL` | `PlCancelPayload` (`8` bytes): `target_request_id` (`uint64_t`) -> cancels matching in-flight request deterministically |
+| `0x0004` | `PL_OP_DEVICE_CREATE` | `PlDeviceCreateReq` (`16`-byte fixed header + bounded UTF-8 `name`, `<= 128` bytes): `family_id`, `flags`, `name_len`, `config_len`, `reserved` (`0`) |
+| `0x0005` | `PL_OP_DEVICE_REMOVE` | `PlDeviceRemoveReq` (`16` bytes): `device_id` (`uint64_t`), `flags` (`PL_DEVICE_REMOVE_FLAG_SURPRISE`), `reserved` (`0`) -> completes pending I/O with `PL_CSTATUS_DEVICE_REMOVED` |
+| `0x0006` | `PL_OP_DEVICE_LIST` | *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)* |
+| `0x0007` | `PL_OP_QUERY_CAPS` | *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)* |
+| `0x0008` | `PL_OP_FAULT_INJECT` | `PlFaultInjectPayload` (`32` bytes): `fault_code`, `probability_ppm` (`0..1000000`), `duration_ms`, `flags`, `seed`, `activation_limit` |
+| `0x0009` | `PL_OP_SESSION_CLOSE` | Empty payload; graceful teardown cancelling all requests owned by `session_id` |
 
 ### 3.2 Serial Operations (`PL_FAMILY_SERIAL = 0x0001`)
-- `0x0001` `PL_SERIAL_OP_SET_LINE_CODING` (`baud_rate`, `data_bits`, `stop_bits`, `parity`, `flow_control`)
-- `0x0002` `PL_SERIAL_OP_GET_LINE_CODING`
-- `0x0003` `PL_SERIAL_OP_SET_MODEM_LINES` (DTR, RTS, BREAK bitmask)
-- `0x0004` `PL_SERIAL_OP_GET_MODEM_LINES` (CTS, DSR, DCD, RI, BREAK bitmask)
-- `0x0005` `PL_SERIAL_OP_TX_DATA` / `0x0006` `PL_SERIAL_OP_RX_DATA`
-- `0x0007` `PL_SERIAL_OP_INJECT_ERROR` (framing, parity, overrun, break flags)
-- `0x0008` `PL_SERIAL_OP_DRAIN` / `0x0009` `PL_SERIAL_OP_PURGE`
+- `0x0001` `PL_SERIAL_OP_SET_LINE_CODING` / `0x0002` `PL_SERIAL_OP_GET_LINE_CODING` — **Implemented codec:** `PlSerialLineCoding` (`16` bytes: `baud_rate`, `data_bits`, `stop_bits`, `parity`, `flow_control`, `flags`, `reserved`)
+- `0x0003` `PL_SERIAL_OP_SET_MODEM_LINES` / `0x0004` `PL_SERIAL_OP_GET_MODEM_LINES` — **Implemented codec:** `PlSerialModemLines` (`8` bytes: `lines_mask`, `error_mask`)
+- `0x0005` `PL_SERIAL_OP_TX_DATA` / `0x0006` `PL_SERIAL_OP_RX_DATA` — Raw byte payload (length bounded by `PL_CONTRACT_MAX_PAYLOAD`)
+- `0x0007` `PL_SERIAL_OP_INJECT_ERROR` / `0x0008` `PL_SERIAL_OP_DRAIN` / `0x0009` `PL_SERIAL_OP_PURGE` — *Reserved (wire op codes assigned; dedicated payload codecs not yet implemented in `v0.1.0`)*
 
 ### 3.3 USB Operations (`PL_FAMILY_USB = 0x0002`)
-- `0x0001` `PL_USB_OP_ATTACH_DEVICE` (speed, VID/PID, descriptor blob length + bounded descriptors)
-- `0x0002` `PL_USB_OP_DETACH_DEVICE` (graceful or surprise detach)
-- `0x0003` `PL_USB_OP_SUBMIT_URB` (endpoint address, transfer type control/bulk/interrupt/iso, 8-byte setup packet for control, data payload, short-packet flags)
-- `0x0004` `PL_USB_OP_COMPLETE_URB` (URB status: OK/STALL/TIMEOUT/CANCELLED/BABBLE, actual length, IN data)
-- `0x0005` `PL_USB_OP_SET_STALL` / `0x0006` `PL_USB_OP_CLEAR_STALL`
-- `0x0007` `PL_USB_OP_BUS_RESET`
+- `0x0001` `PL_USB_OP_ATTACH_DEVICE` — *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)*
+- `0x0002` `PL_USB_OP_DETACH_DEVICE` — **Implemented codec:** `PlUsbDetachPayload` (`8` bytes: `port_index`, `reserved[3]`, `flags` with `PL_USB_DETACH_FLAG_SURPRISE`)
+- `0x0003` `PL_USB_OP_SUBMIT_URB` / `0x0004` `PL_USB_OP_COMPLETE_URB` — **Implemented codec:** `PlUsbUrbHeader` (`28` bytes: `endpoint_address`, `transfer_type`, `urb_flags`, `urb_status`, `transfer_length`, `actual_length`, `setup_packet[8]`, `reserved`) + optional data payload
+- `0x0005` `PL_USB_OP_SET_STALL` / `0x0006` `PL_USB_OP_CLEAR_STALL` — **Implemented codec:** `PlUsbStallPayload` (`8` bytes: `endpoint_address`, `stalled`, `reserved`, `flags`)
+- `0x0007` `PL_USB_OP_BUS_RESET` — *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)*
 
-### 3.4 Parallel Operations (`PL_FAMILY_PARALLEL = 0x0003`)
+### 3.4 Parallel Operations (`PL_FAMILY_PARALLEL = 0x0003`) — *Reserved / Codecs Not Yet Implemented in `v0.1.0`*
+Wire operation codes are assigned in `pl_contract_defs.h`; dedicated C11 payload codecs are **not yet implemented**:
 - `0x0001` `PL_PAR_OP_WRITE_FORWARD`
 - `0x0002` `PL_PAR_OP_READ_REVERSE` (nibble/byte/ECP/EPP)
 - `0x0003` `PL_PAR_OP_SET_STATUS_LINES` (`BUSY`, `ACK`, `PAPER_OUT`, `SELECT`, `FAULT`)
 - `0x0004` `PL_PAR_OP_GET_CONTROL_LINES` (`STROBE`, `AUTOFD`, `INIT`, `SELECTIN`)
 - `0x0005` `PL_PAR_OP_NEGOTIATE_MODE` (IEEE 1284 extensibility byte)
 
-### 3.5 Bluetooth Operations (`PL_FAMILY_BLUETOOTH = 0x0004`)
+### 3.5 Bluetooth Operations (`PL_FAMILY_BLUETOOTH = 0x0004`) — *Reserved / Codecs Not Yet Implemented in `v0.1.0`*
+Wire operation codes are assigned in `pl_contract_defs.h`; dedicated C11 payload codecs are **not yet implemented**:
 - `0x0001` `PL_BT_OP_HCI_PACKET` (H4 packet type + bounded HCI payload)
 - `0x0002` `PL_BT_OP_GATT_EVENT` (service/char UUID, op read/write/notify/indicate, security level, payload)
 - `0x0003` `PL_BT_OP_PAIRING_STATE` (bonded, encrypted, authenticated, MITM, stale-bond fault)
 - `0x0004` `PL_BT_OP_RFCOMM_DATA`
 
-### 3.6 Network & Wi-Fi Operations (`PL_FAMILY_NETWORK = 0x0005`, `PL_FAMILY_WIFI = 0x0006`)
-- `PL_NET_OP_SET_LINK_STATE` (up/down, speed Mbps, MTU)
-- `PL_NET_OP_SET_IMPAIRMENT` (loss ppm, dup ppm, reorder ppm, delay us, jitter us, rate kbps)
-- `PL_NET_OP_FRAME_TX` / `PL_NET_OP_FRAME_RX` (bounded Ethernet frame `<= 9022` bytes)
-- `PL_WIFI_OP_SET_SCAN_TABLE` / `PL_WIFI_OP_ASSOC_EVENT` / `PL_WIFI_OP_SET_RSSI`
+### 3.6 Network (`PL_FAMILY_NETWORK = 0x0005`) & Wi-Fi (`PL_FAMILY_WIFI = 0x0006`) Operations
+- `0x0001` `PL_NET_OP_SET_LINK_STATE` — **Implemented codec:** `PlNetLinkStatePayload` (`12` bytes: `link_up`, `reserved[3]`, `mtu` `68..9000`, `speed_mbps`)
+- `0x0002` `PL_NET_OP_SET_IMPAIRMENT` — **Implemented codec:** `PlNetImpairmentPayload` (`24` bytes: `loss_ppm`, `dup_ppm`, `reorder_ppm`, `delay_us`, `jitter_us`, `rate_kbps`)
+- `0x0003` `PL_NET_OP_FRAME_TX` / `0x0004` `PL_NET_OP_FRAME_RX` — Raw bounded Ethernet frame payload (`<= PL_CONTRACT_MAX_ETH_FRAME = 9022` bytes)
+- `PL_WIFI_OP_SET_SCAN_TABLE` (`0x0001`) / `PL_WIFI_OP_ASSOC_EVENT` (`0x0002`) / `PL_WIFI_OP_SET_RSSI` (`0x0003`) — *Reserved (wire op codes assigned; payload codecs not yet implemented in `v0.1.0`)*
 
 ---
 
 ## 4. Version & Capability Negotiation
 
-1. Client sends `PL_OP_HELLO` with `PlHelloPayload` (`min_major=1`, `max_major=1`, `preferred_minor=0`, `fidelity_level`, `capability_mask`, `max_payload_bytes`, `reserved=0`).
+1. Client sends `PL_OP_HELLO` with the 24-byte `PlHelloPayload` (`min_major=1`, `max_major=1`, `preferred_minor=0`, `reserved=0`, `max_payload_bytes`, `fidelity_level`, `capability_mask`).
 2. Server validates major version intersection (`pl_contract_negotiate`). If incompatible, negotiation fails with `PL_CSTATUS_VERSION_MISMATCH` (`-8`) and the session closes cleanly.
 3. Negotiated `effective_caps = client_caps & server_caps`; `effective_max_payload = min(client_max_payload, server_max_payload, PL_CONTRACT_MAX_PAYLOAD)`.
 
@@ -161,5 +159,5 @@ All multi-byte integers on the wire are encoded in **explicit little-endian** by
 ## 7. Conformance Vectors
 
 `PeripheralLink-Contract` ships deterministic binary test vectors (`vectors/conformance_vectors.h` & `tests/test_contract.c`) verifying:
-1. Golden byte-for-byte encodings and round-trip codecs for implemented payloads (`HELLO`, `SERIAL_SET_LINE_CODING`, `CANCEL`, `USB_SUBMIT_URB`, `FAULT_INJECT`, `NET_IMPAIRMENT`, plus additional codecs as added).
+1. Golden byte-for-byte encodings and round-trip codecs for all 13 implemented payload codecs (`PlHelloPayload`, `PlPingPayload`, `PlCancelPayload`, `PlDeviceCreateReq`, `PlDeviceRemoveReq`, `PlFaultInjectPayload`, `PlSerialLineCoding`, `PlSerialModemLines`, `PlUsbUrbHeader`, `PlUsbDetachPayload`, `PlUsbStallPayload`, `PlNetLinkStatePayload`, and `PlNetImpairmentPayload`).
 2. Rejection of bad magic, bad CRC-32, incompatible major version, `header_size != 64`, reserved flag bits set, `payload_length > PL_CONTRACT_MAX_PAYLOAD`, `payload_length + header_size` `uint32_t` wraparound (`0xFFFFFFFF`), truncated buffers, and invalid/oversized bounded UTF-8 strings. See `docs/VERIFICATION.md` for recorded test results.
