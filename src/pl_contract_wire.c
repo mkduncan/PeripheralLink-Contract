@@ -1,5 +1,5 @@
 /*
- * Freestanding C11 implementation of the PeripheralLink wire contract (PLK1 wire major v1, package v0.1.0).
+ * Freestanding C11 implementation of the PeripheralLink wire contract (PLK1 wire major v1, package v0.1.1).
  * Uses ONLY <stdint.h>, <stddef.h>, <stdbool.h> — zero hosted libc calls,
  * zero dynamic allocation, zero reliance on compiler struct padding or endianness.
  */
@@ -726,9 +726,10 @@ PlContractStatus pl_net_link_state_decode(const uint8_t* in, size_t len, PlNetLi
     uint32_t mtu;
     if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
     if (len < PL_NET_LINK_STATE_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    if (in[0] > 1u || in[1] != 0u || in[2] != 0u || in[3] != 0u) return PL_CSTATUS_INVALID_ARG;
     mtu = pl_le32_read(in + 4);
     if (mtu != 0u && (mtu < PL_NET_MTU_MIN || mtu > PL_NET_MTU_MAX)) return PL_CSTATUS_INVALID_ARG;
-    out->link_up = (in[0] != 0u) ? 1u : 0u;
+    out->link_up = in[0];
     out->reserved[0] = 0u; out->reserved[1] = 0u; out->reserved[2] = 0u;
     out->mtu = mtu;
     out->speed_mbps = pl_le32_read(in + 8);
@@ -749,6 +750,7 @@ PlContractStatus pl_usb_detach_decode(const uint8_t* in, size_t len, PlUsbDetach
     uint32_t flags;
     if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
     if (len < PL_USB_DETACH_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
+    if (in[1] != 0u || in[2] != 0u || in[3] != 0u) return PL_CSTATUS_INVALID_ARG;
     flags = pl_le32_read(in + 4);
     if ((flags & ~PL_USB_DETACH_FLAG_SURPRISE) != 0u) return PL_CSTATUS_INVALID_ARG;
     out->port_index = in[0];
@@ -770,9 +772,9 @@ PlContractStatus pl_usb_stall_encode(const PlUsbStallPayload* in, uint8_t* out, 
 PlContractStatus pl_usb_stall_decode(const uint8_t* in, size_t len, PlUsbStallPayload* out) {
     if (in == NULL || out == NULL) return PL_CSTATUS_INVALID_ARG;
     if (len < PL_USB_STALL_SIZE) return PL_CSTATUS_BUFFER_TOO_SMALL;
-    if (pl_le16_read(in + 2) != 0u) return PL_CSTATUS_INVALID_ARG;
+    if (in[1] > 1u || pl_le16_read(in + 2) != 0u) return PL_CSTATUS_INVALID_ARG;
     out->endpoint_address = in[0];
-    out->stalled = (in[1] != 0u) ? 1u : 0u;
+    out->stalled = in[1];
     out->reserved = 0u;
     out->flags = pl_le32_read(in + 4);
     return PL_CSTATUS_OK;

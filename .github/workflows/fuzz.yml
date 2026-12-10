@@ -1,0 +1,41 @@
+name: PeripheralLink-Contract Weekly Fuzz (10m Fatal ASan + UBSan)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 0'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-fuzz-contract:
+    name: Weekly libFuzzer (10m, Fatal ASan + UBSan, Round-Trip)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja & Clang
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang
+      - name: Configure & Build Fuzz Target
+        run: |
+          cmake -S . -B build/clang-fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPL_CONTRACT_BUILD_FUZZ=ON
+          cmake --build build/clang-fuzz --target fuzz_contract -j 4
+      - name: Run 10-Minute Round-Trip Fuzz Campaign
+        run: |
+          mkdir -p fuzz-artifacts
+          ./build/clang-fuzz/fuzz_contract -artifact_prefix=fuzz-artifacts/ -max_total_time=600 -max_len=4096 -print_final_stats=1
+      - name: Upload Crash Artifacts on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-fuzz-crashes
+          path: fuzz-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14

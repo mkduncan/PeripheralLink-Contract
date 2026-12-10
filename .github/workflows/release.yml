@@ -1,0 +1,161 @@
+name: PeripheralLink-Contract Release Packaging
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    name: Build & Package ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            ext: tar.gz
+          - platform: windows-x64
+            runner: windows-2025
+            ext: zip
+          - platform: macos-arm64
+            runner: macos-15
+            ext: tar.gz
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      - name: Configure, Build, Test & Install (Unix)
+        if: runner.os != 'Windows'
+        env:
+          TAG: ${{ github.ref_name }}
+          PLAT: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure
+          cmake --install build --prefix stage
+          cp LICENSE CHANGELOG.md spec/contract-spec.md stage/
+          mkdir -p out
+          tar -czf "out/peripherallink-contract-${TAG}-${PLAT}.tar.gz" -C stage .
+      - name: Configure, Build, Test & Install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          PLAT: ${{ matrix.platform }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure
+          cmake --install build --prefix stage
+          Copy-Item LICENSE, CHANGELOG.md, spec/contract-spec.md stage/
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Compress-Archive -Path stage\* -DestinationPath "out/peripherallink-contract-$($env:TAG)-$($env:PLAT).zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contract-pkg-${{ matrix.platform }}
+          path: out/
+          retention-days: 14
+
+  publish-release:
+    name: Verify Gate, SBOM, Attest & Publish Pre-Release
+    runs-on: ubuntu-24.04
+    needs: build
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify Exact-Commit Green CI Gate
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CI_URL=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --commit "${{ github.sha }}" --status completed --json conclusion,url --jq '[.[] | select(.conclusion=="success")][0].url // empty')
+          if [ -z "$CI_URL" ]; then
+            echo "::error::Release gate blocked: no green ci.yml run found for commit ${{ github.sha }}"
+            exit 1
+          fi
+          echo "ci_url=${CI_URL}" >> "$GITHUB_OUTPUT"
+          echo "Verified green CI run: ${CI_URL}"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: contract-pkg-*
+          path: dist
+          merge-multiple: true
+      - name: Generate Build-Derived SBOM, NOTICE.txt & SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          python3 scripts/generate_sbom.py \
+            --repo-root . \
+            --dist-dir dist \
+            --tag "${{ github.ref_name }}" \
+            --commit "${{ github.sha }}" \
+            --ci-run-url "${{ steps.gate.outputs.ci_url }}"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'dist/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contract-release-bundle
+          path: dist/
+          retention-days: 14
+      - name: Publish GitHub Pre-Release (on Version Tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_URL: ${{ steps.gate.outputs.ci_url }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          tag = os.environ["GITHUB_REF_NAME"]
+          sha = os.environ["GITHUB_SHA"]
+          ci_url = os.environ["CI_URL"]
+          notes = (
+              f"## PeripheralLink-Contract `{tag}` (Pre-1.0 Engineering Preview)\n\n"
+              "Canonical freestanding C99/C11 binary wire contract (`PLK1`, wire major `1`, naturally aligned 24-byte `PlHelloPayload`) shared across `PeripheralLink` and `PeripheralLink-Virtualization` with zero libc or third-party runtime dependencies.\n\n"
+              "### Verified Release Gate\n"
+              f"- **CI Run (exact commit `{sha}`):** {ci_url}\n"
+              "- **Included Binaries & Packages:** `linux-x64`, `windows-x64`, and `macos-arm64` static archives, headers, and CMake config packages.\n"
+              "- **Integrity & Provenance:** Build-derived CycloneDX 1.5 SBOM (`sbom-contract.cdx.json`), `SHA256SUMS.txt`, `NOTICE.txt`, and SLSA build-provenance attestations generated automatically by GitHub Actions.\n"
+              "- **License:** MIT License (`Copyright (c) 2026 Michael Duncan`).\n"
+          )
+          with open("/tmp/release-notes.md", "w", encoding="utf-8") as f:
+              f.write(notes)
+          PY
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            -R "${{ github.repository }}" \
+            --prerelease \
+            --verify-tag \
+            --title "PeripheralLink-Contract ${GITHUB_REF_NAME} (Pre-1.0 Preview)" \
+            --notes-file /tmp/release-notes.md

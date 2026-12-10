@@ -264,6 +264,25 @@ static void test_additional_payloads_and_utf8(void) {
     EXPECT_EQ(us_out.endpoint_address, 0x81u);
     EXPECT_EQ(us_out.stalled, 1u);
 
+    /* Non-canonical boolean/reserved wire bytes must be rejected for bijective round-trip */
+    uint8_t nc_nl[PL_NET_LINK_STATE_SIZE];
+    memcpy(nc_nl, nlbuf, sizeof(nc_nl));
+    nc_nl[0] = 2u;
+    EXPECT_EQ(pl_net_link_state_decode(nc_nl, sizeof(nc_nl), &nl_out), PL_CSTATUS_INVALID_ARG);
+    memcpy(nc_nl, nlbuf, sizeof(nc_nl));
+    nc_nl[2] = 0xAAu;
+    EXPECT_EQ(pl_net_link_state_decode(nc_nl, sizeof(nc_nl), &nl_out), PL_CSTATUS_INVALID_ARG);
+
+    uint8_t nc_ud[PL_USB_DETACH_SIZE];
+    memcpy(nc_ud, udbuf, sizeof(nc_ud));
+    nc_ud[1] = 0xFFu;
+    EXPECT_EQ(pl_usb_detach_decode(nc_ud, sizeof(nc_ud), &ud_out), PL_CSTATUS_INVALID_ARG);
+
+    uint8_t nc_us[PL_USB_STALL_SIZE];
+    memcpy(nc_us, usbuf, sizeof(nc_us));
+    nc_us[1] = 2u;
+    EXPECT_EQ(pl_usb_stall_decode(nc_us, sizeof(nc_us), &us_out), PL_CSTATUS_INVALID_ARG);
+
     /* RFC 3629 Table 3-7 UTF-8 test vectors */
     const uint8_t u_valid_2[] = {0xC3u, 0xA9u};                         /* U+00E9 */
     const uint8_t u_valid_3[] = {0xE2u, 0x82u, 0xACu};                  /* U+20AC */
@@ -302,7 +321,7 @@ int main(void) {
         fprintf(stderr, "CONTRACT CONFORMANCE FAILED: %d failures\n", g_failures);
         return 1;
     }
-    printf("PeripheralLink-Contract v%u.%u conformance passed (all vectors verified).\n",
+    printf("PeripheralLink-Contract 0.1.1 conformance passed (wire PLK1 v%u.%u, all vectors verified).\n",
            PL_CONTRACT_VERSION_MAJOR, PL_CONTRACT_VERSION_MINOR);
     return 0;
 }
