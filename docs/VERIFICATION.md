@@ -9,6 +9,8 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | Workflow | Branch / Tag | Date | Commit | Run URL | Jobs Passed / Total | Key Counts & Fidelity |
 |---|---|---|---|---|---|---|
 | **CI (`ci.yml`)** | `main` (`v0.1.0`) | 2026-12-08 | `4f1389f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48190288115 | **4 / 4** | GCC `-ffreestanding -Werror -Wconversion` C99/C11, Clang C99/C11, ASan+UBSan, `fuzz_contract` 25,000-run smoke (0 crashes), Win x64/x86 CTest `1/1`, macOS 15 freestanding + direct binary `1/1` |
+| **CI (`ci.yml`)** | `main` (`v0.1.1` code) | 2026-12-10 | `388cc5f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48478303557 | **4 / 4** | GCC/Clang `-Wconversion` C99/C11, ASan + fatal UBSan, 60s round-trip `fuzz_contract` (`35,139,172` runs in `61 s`, 0 crashes/UBSan), Win2025 x64/x86 CTest `1/1`, macOS 15 CTest `1/1` |
+| **Weekly Fuzz (`fuzz.yml`)** | `main` (`v0.1.1` code) | 2026-12-10 | `388cc5f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48478304234 | **1 / 1** | 10-minute decode-then-encode round-trip `fuzz_contract` + ASan + fatal UBSan (`281,998,832` runs in `601 s`, 0 crashes/UBSan) |
 
 ---
 
