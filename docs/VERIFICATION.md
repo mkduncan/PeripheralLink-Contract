@@ -11,6 +11,8 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | **CI (`ci.yml`)** | `main` (`v0.1.0`) | 2026-12-08 | `4f1389f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48190288115 | **4 / 4** | GCC `-ffreestanding -Werror -Wconversion` C99/C11, Clang C99/C11, ASan+UBSan, `fuzz_contract` 25,000-run smoke (0 crashes), Win x64/x86 CTest `1/1`, macOS 15 freestanding + direct binary `1/1` |
 | **CI (`ci.yml`)** | `main` (`v0.1.1` code) | 2026-12-10 | `388cc5f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48478303557 | **4 / 4** | GCC/Clang `-Wconversion` C99/C11, ASan + fatal UBSan, 60s round-trip `fuzz_contract` (`35,139,172` runs in `61 s`, 0 crashes/UBSan), Win2025 x64/x86 CTest `1/1`, macOS 15 CTest `1/1` |
 | **Weekly Fuzz (`fuzz.yml`)** | `main` (`v0.1.1` code) | 2026-12-10 | `388cc5f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48478304234 | **1 / 1** | 10-minute decode-then-encode round-trip `fuzz_contract` + ASan + fatal UBSan (`281,998,832` runs in `601 s`, 0 crashes/UBSan) |
+| **CI (`ci.yml`)** | `main` (`v0.1.1`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480306652 | **4 / 4** | Exact-commit green CI gate before `v0.1.1` tag (`1/1` CTest x4, 60s round-trip fuzz + fatal UBSan) |
+| **Release (`release.yml`)** | Tag `v0.1.1` (`8bb7423`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480499408 | **4 / 4** | Workflow-built `linux-x64`, `windows-x64`, `macos-arm64` archives + build-derived CycloneDX 1.5 SBOM + `SHA256SUMS.txt` + SLSA build-provenance attestations (`v0.1.1` pre-release) |
 
 ---
 
