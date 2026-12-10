@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PeripheralLinkContract VERSION 0.1.0 LANGUAGES C)
+project(PeripheralLinkContract VERSION 0.1.1 LANGUAGES C)
 
 option(PL_CONTRACT_BUILD_TESTS "Build PeripheralLink-Contract conformance tests" ON)
 option(PL_CONTRACT_BUILD_FUZZ  "Build libFuzzer fuzz target (Clang only)" OFF)
@@ -42,11 +42,11 @@ if(PL_CONTRACT_BUILD_TESTS)
 endif()
 
 if(PL_CONTRACT_BUILD_FUZZ AND CMAKE_C_COMPILER_ID MATCHES "Clang")
-    target_compile_options(peripherallink_contract PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
+    target_compile_options(peripherallink_contract PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
     add_executable(fuzz_contract tests/fuzz_contract.c)
     target_link_libraries(fuzz_contract PRIVATE peripherallink_contract)
-    target_compile_options(fuzz_contract PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
-    target_link_options(fuzz_contract PRIVATE -fsanitize=fuzzer,address,undefined)
+    target_compile_options(fuzz_contract PRIVATE -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    target_link_options(fuzz_contract PRIVATE -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all)
 endif()
 
 include(GNUInstallDirs)

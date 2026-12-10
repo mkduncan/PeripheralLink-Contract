@@ -2,6 +2,17 @@
 
 All notable changes to `PeripheralLink-Contract` are documented in this file.
 
+## [0.1.1] - 2026-12-10
+
+Pre-1.0 hardening, fatal UBSan, round-trip fuzzing, and workflow-built release packaging.
+
+### Changed / Added
+- Enabled fatal UBSan (`-fno-sanitize-recover=all`, `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`) in CI and fuzz builds, and added `-Wconversion` to Clang freestanding and macOS checks plus CTest execution on macOS 15.
+- Tightened canonical validation in `pl_net_link_state_decode`, `pl_usb_detach_decode`, and `pl_usb_stall_decode` so every decoded struct encodes back identically.
+- Added byte-for-byte decode-then-encode round-trip equality assertions to `tests/fuzz_contract.c`, extended push fuzzing to 60 seconds, and added weekly 10-minute `fuzz.yml`.
+- Updated `tests/test_contract.c` version printout to report `0.1.1 conformance passed (wire PLK1 v1.0, ...)` instead of `v1.0 conformance passed`.
+- Added automated `release.yml` packaging (`linux-x64`, `windows-x64`, `macos-arm64`), `siblings.lock`, build-derived CycloneDX 1.5 SBOM / `SHA256SUMS.txt` generation, and SLSA build-provenance attestations.
+
 ## [0.1.0] - 2026-12-07
 
 Initial pre-1.0 engineering preview (MIT License, copyright Michael Duncan).

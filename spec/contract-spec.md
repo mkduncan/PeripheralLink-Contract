@@ -1,4 +1,4 @@
-# PeripheralLink Shared User/Kernel Contract Specification (`v0.1.0`, Wire Major `1`)
+# PeripheralLink Shared User/Kernel Contract Specification (`v0.1.1`, Wire Major `1`)
 
 **Package:** `PeripheralLink-Contract`  
 **Canonical Header Prefix:** `pl_contract_*.h`  
@@ -75,8 +75,8 @@ All multi-byte integers on the wire are encoded in **explicit little-endian** by
 | `0x0003` | `PL_OP_CANCEL` | `PlCancelPayload` (`8` bytes): `target_request_id` (`uint64_t`) -> cancels matching in-flight request deterministically |
 | `0x0004` | `PL_OP_DEVICE_CREATE` | `PlDeviceCreateReq` (`16`-byte fixed header + bounded UTF-8 `name`, `<= 128` bytes): `family_id`, `flags`, `name_len`, `config_len`, `reserved` (`0`) |
 | `0x0005` | `PL_OP_DEVICE_REMOVE` | `PlDeviceRemoveReq` (`16` bytes): `device_id` (`uint64_t`), `flags` (`PL_DEVICE_REMOVE_FLAG_SURPRISE`), `reserved` (`0`) -> completes pending I/O with `PL_CSTATUS_DEVICE_REMOVED` |
-| `0x0006` | `PL_OP_DEVICE_LIST` | *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)* |
-| `0x0007` | `PL_OP_QUERY_CAPS` | *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)* |
+| `0x0006` | `PL_OP_DEVICE_LIST` | *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.1`)* |
+| `0x0007` | `PL_OP_QUERY_CAPS` | *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.1`)* |
 | `0x0008` | `PL_OP_FAULT_INJECT` | `PlFaultInjectPayload` (`32` bytes): `fault_code`, `probability_ppm` (`0..1000000`), `duration_ms`, `flags`, `seed`, `activation_limit` |
 | `0x0009` | `PL_OP_SESSION_CLOSE` | Empty payload; graceful teardown cancelling all requests owned by `session_id` |
 
@@ -84,16 +84,16 @@ All multi-byte integers on the wire are encoded in **explicit little-endian** by
 - `0x0001` `PL_SERIAL_OP_SET_LINE_CODING` / `0x0002` `PL_SERIAL_OP_GET_LINE_CODING` — **Implemented codec:** `PlSerialLineCoding` (`16` bytes: `baud_rate`, `data_bits`, `stop_bits`, `parity`, `flow_control`, `flags`, `reserved`)
 - `0x0003` `PL_SERIAL_OP_SET_MODEM_LINES` / `0x0004` `PL_SERIAL_OP_GET_MODEM_LINES` — **Implemented codec:** `PlSerialModemLines` (`8` bytes: `lines_mask`, `error_mask`)
 - `0x0005` `PL_SERIAL_OP_TX_DATA` / `0x0006` `PL_SERIAL_OP_RX_DATA` — Raw byte payload (length bounded by `PL_CONTRACT_MAX_PAYLOAD`)
-- `0x0007` `PL_SERIAL_OP_INJECT_ERROR` / `0x0008` `PL_SERIAL_OP_DRAIN` / `0x0009` `PL_SERIAL_OP_PURGE` — *Reserved (wire op codes assigned; dedicated payload codecs not yet implemented in `v0.1.0`)*
+- `0x0007` `PL_SERIAL_OP_INJECT_ERROR` / `0x0008` `PL_SERIAL_OP_DRAIN` / `0x0009` `PL_SERIAL_OP_PURGE` — *Reserved (wire op codes assigned; dedicated payload codecs not yet implemented in `v0.1.1`)*
 
 ### 3.3 USB Operations (`PL_FAMILY_USB = 0x0002`)
-- `0x0001` `PL_USB_OP_ATTACH_DEVICE` — *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)*
+- `0x0001` `PL_USB_OP_ATTACH_DEVICE` — *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.1`)*
 - `0x0002` `PL_USB_OP_DETACH_DEVICE` — **Implemented codec:** `PlUsbDetachPayload` (`8` bytes: `port_index`, `reserved[3]`, `flags` with `PL_USB_DETACH_FLAG_SURPRISE`)
 - `0x0003` `PL_USB_OP_SUBMIT_URB` / `0x0004` `PL_USB_OP_COMPLETE_URB` — **Implemented codec:** `PlUsbUrbHeader` (`28` bytes: `endpoint_address`, `transfer_type`, `urb_flags`, `urb_status`, `transfer_length`, `actual_length`, `setup_packet[8]`, `reserved`) + optional data payload
 - `0x0005` `PL_USB_OP_SET_STALL` / `0x0006` `PL_USB_OP_CLEAR_STALL` — **Implemented codec:** `PlUsbStallPayload` (`8` bytes: `endpoint_address`, `stalled`, `reserved`, `flags`)
-- `0x0007` `PL_USB_OP_BUS_RESET` — *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.0`)*
+- `0x0007` `PL_USB_OP_BUS_RESET` — *Reserved (wire op code assigned; payload codec not yet implemented in `v0.1.1`)*
 
-### 3.4 Parallel Operations (`PL_FAMILY_PARALLEL = 0x0003`) — *Reserved / Codecs Not Yet Implemented in `v0.1.0`*
+### 3.4 Parallel Operations (`PL_FAMILY_PARALLEL = 0x0003`) — *Reserved / Codecs Not Yet Implemented in `v0.1.1`*
 Wire operation codes are assigned in `pl_contract_defs.h`; dedicated C11 payload codecs are **not yet implemented**:
 - `0x0001` `PL_PAR_OP_WRITE_FORWARD`
 - `0x0002` `PL_PAR_OP_READ_REVERSE` (nibble/byte/ECP/EPP)
@@ -101,7 +101,7 @@ Wire operation codes are assigned in `pl_contract_defs.h`; dedicated C11 payload
 - `0x0004` `PL_PAR_OP_GET_CONTROL_LINES` (`STROBE`, `AUTOFD`, `INIT`, `SELECTIN`)
 - `0x0005` `PL_PAR_OP_NEGOTIATE_MODE` (IEEE 1284 extensibility byte)
 
-### 3.5 Bluetooth Operations (`PL_FAMILY_BLUETOOTH = 0x0004`) — *Reserved / Codecs Not Yet Implemented in `v0.1.0`*
+### 3.5 Bluetooth Operations (`PL_FAMILY_BLUETOOTH = 0x0004`) — *Reserved / Codecs Not Yet Implemented in `v0.1.1`*
 Wire operation codes are assigned in `pl_contract_defs.h`; dedicated C11 payload codecs are **not yet implemented**:
 - `0x0001` `PL_BT_OP_HCI_PACKET` (H4 packet type + bounded HCI payload)
 - `0x0002` `PL_BT_OP_GATT_EVENT` (service/char UUID, op read/write/notify/indicate, security level, payload)
@@ -112,7 +112,7 @@ Wire operation codes are assigned in `pl_contract_defs.h`; dedicated C11 payload
 - `0x0001` `PL_NET_OP_SET_LINK_STATE` — **Implemented codec:** `PlNetLinkStatePayload` (`12` bytes: `link_up`, `reserved[3]`, `mtu` `68..9000`, `speed_mbps`)
 - `0x0002` `PL_NET_OP_SET_IMPAIRMENT` — **Implemented codec:** `PlNetImpairmentPayload` (`24` bytes: `loss_ppm`, `dup_ppm`, `reorder_ppm`, `delay_us`, `jitter_us`, `rate_kbps`)
 - `0x0003` `PL_NET_OP_FRAME_TX` / `0x0004` `PL_NET_OP_FRAME_RX` — Raw bounded Ethernet frame payload (`<= PL_CONTRACT_MAX_ETH_FRAME = 9022` bytes)
-- `PL_WIFI_OP_SET_SCAN_TABLE` (`0x0001`) / `PL_WIFI_OP_ASSOC_EVENT` (`0x0002`) / `PL_WIFI_OP_SET_RSSI` (`0x0003`) — *Reserved (wire op codes assigned; payload codecs not yet implemented in `v0.1.0`)*
+- `PL_WIFI_OP_SET_SCAN_TABLE` (`0x0001`) / `PL_WIFI_OP_ASSOC_EVENT` (`0x0002`) / `PL_WIFI_OP_SET_RSSI` (`0x0003`) — *Reserved (wire op codes assigned; payload codecs not yet implemented in `v0.1.1`)*
 
 ---
 

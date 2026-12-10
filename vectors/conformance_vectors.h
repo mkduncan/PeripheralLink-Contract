@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 /*
- * Canonical binary conformance vectors for PeripheralLink-Contract (PLK1 wire major v1, package v0.1.0).
+ * Canonical binary conformance vectors for PeripheralLink-Contract (PLK1 wire major v1, package v0.1.1).
  * Any independent implementation (Windows WDF, Linux kernel, C++23 SDK)
  * MUST produce identical bytes for valid vectors and reject invalid vectors
  * with the exact expected PlContractStatus codes.
