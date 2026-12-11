@@ -12,7 +12,18 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | **CI (`ci.yml`)** | `main` (`v0.1.1` code) | 2026-12-10 | `388cc5f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48478303557 | **4 / 4** | GCC/Clang `-Wconversion` C99/C11, ASan + fatal UBSan, 60s round-trip `fuzz_contract` (`35,139,172` runs in `61 s`, 0 crashes/UBSan), Win2025 x64/x86 CTest `1/1`, macOS 15 CTest `1/1` |
 | **Weekly Fuzz (`fuzz.yml`)** | `main` (`v0.1.1` code) | 2026-12-10 | `388cc5f` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48478304234 | **1 / 1** | 10-minute decode-then-encode round-trip `fuzz_contract` + ASan + fatal UBSan (`281,998,832` runs in `601 s`, 0 crashes/UBSan) |
 | **CI (`ci.yml`)** | `main` (`v0.1.1`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480306652 | **4 / 4** | Exact-commit green CI gate before `v0.1.1` tag (`1/1` CTest x4, 60s round-trip fuzz + fatal UBSan) |
-| **Release (`release.yml`)** | Tag `v0.1.1` (`8bb7423`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480499408 | **4 / 4** | Workflow-built `linux-x64`, `windows-x64`, `macos-arm64` archives + build-derived CycloneDX 1.5 SBOM + `SHA256SUMS.txt` + SLSA build-provenance attestations (`v0.1.1` pre-release) |
+| **Release (`release.yml`)** | Tag `v0.1.1` (`8bb7423`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480499408 | **4 / 4** | Workflow-built `linux-x64`, `windows-x64`, `macos-arm64` archives + build-derived CycloneDX 1.5 SBOM + `SHA256SUMS.txt` (all 5 hashed assets verified equal to GitHub asset digests) + SLSA build-provenance attestations (`v0.1.1` pre-release) |
+
+### Verified Release Asset Digests (`v0.1.1`)
+
+| Asset | SHA-256 (`SHA256SUMS.txt` & GitHub Release Digest) |
+|---|---|
+| `NOTICE.txt` | `1dd3511f0e507873621811bfbc4ddc4a628f9badb4b0faa60616cbf1d692b80d` |
+| `peripherallink-contract-v0.1.1-linux-x64.tar.gz` | `1e1baffbbc43d0cae8ab4c99251aa90cc1335fe9113dd31c2fe3875aede22dce` |
+| `peripherallink-contract-v0.1.1-macos-arm64.tar.gz` | `f25d4428adec5fb835433dc62d3a1c2f2001b0b5d7dbc8c5e1e906eb1fa419ef` |
+| `peripherallink-contract-v0.1.1-windows-x64.zip` | `b99c2bf79df76939adb5393b7aefb222061368d335222990a3702453bdf5041c` |
+| `sbom-contract.cdx.json` | `f241065ed5c9178e04282c9763c78dc31f11f3d2fbadab47f047b55c6b4524de` |
+| `SHA256SUMS.txt` *(GitHub asset digest)* | `cd49c45fe593860bb44054a4844188be3e3c8710486b67dc7c36310a5eea1aad` |
 
 ---
 
