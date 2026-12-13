@@ -2,6 +2,11 @@
 
 All notable changes to `PeripheralLink-Contract` are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Updated `.github/workflows/fuzz.yml`, `README.md`, `SECURITY.md`, and `docs/VERIFICATION.md` to describe `fuzz.yml` as scheduled (`workflow_dispatch` on `48478304234` until a `schedule` event fires), and added the `main` (`c1608a7`) CI run `48730680819` to `docs/VERIFICATION.md`.
+
 ## [0.1.1] - 2026-12-10
 
 Pre-1.0 hardening, fatal UBSan, round-trip fuzzing, and workflow-built release packaging.

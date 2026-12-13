@@ -1,4 +1,4 @@
-name: PeripheralLink-Contract Weekly Fuzz (10m Fatal ASan + UBSan)
+name: PeripheralLink-Contract Scheduled Fuzz (10m Fatal ASan + UBSan)
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   weekly-fuzz-contract:
-    name: Weekly libFuzzer (10m, Fatal ASan + UBSan, Round-Trip)
+    name: Scheduled libFuzzer (10m, Fatal ASan + UBSan, Round-Trip)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
