@@ -14,6 +14,8 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | **CI (`ci.yml`)** | `main` (`v0.1.1`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480306652 | **4 / 4** | Exact-commit green CI gate before `v0.1.1` tag (`1/1` CTest x4, 60s round-trip fuzz + fatal UBSan) |
 | **Release (`release.yml`)** | Tag `v0.1.1` (`8bb7423`) | 2026-12-10 | `8bb7423` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48480499408 | **4 / 4** | Workflow-built `linux-x64`, `windows-x64`, `macos-arm64` archives + build-derived CycloneDX 1.5 SBOM + `SHA256SUMS.txt` (all 5 hashed assets verified equal to GitHub asset digests) + SLSA build-provenance attestations (`v0.1.1` pre-release) |
 | **`main` CI (`ci.yml`, PR #4 Merge)** | `main` | 2026-12-11 | `c1608a7` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48730680819 | **4 / 4** | Merge commit after recording `v0.1.1` release asset digests (`1/1` CTest x4, freestanding C99/C11, 60s ASan+fatal UBSan round-trip fuzz) |
+| **`main` CI (`ci.yml`, PR #5 Merge)** | `main` | 2026-12-13 | `186f361` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/49089507353 | **4 / 4** | Merge commit after scheduled-fuzz wording update (`1/1` CTest x4, freestanding C99/C11, 60s ASan+fatal UBSan round-trip fuzz) |
+| **Scheduled Fuzz (`fuzz.yml`, `schedule`)** | `main` (`schedule`) | 2026-12-13 | `186f361` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/49151447999 | **1 / 1** | First `schedule`-event 10-minute round-trip `fuzz_contract` + ASan + fatal UBSan (`391,800,750` runs in `601 s`, `0` crashes/ASan/UBSan findings) |
 
 ### Verified Release Asset Digests (`v0.1.1`)
 
@@ -47,3 +49,15 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | **Windows WDK Standalone Object Check** | **Verified in Sibling CI** | Standalone `src/pl_contract_wire.c` compilation (`/kernel /TC /std:c11 /W4 /WX`) is verified under NuGet WDK in `PeripheralLink-Virtualization` CI; no `.sys` driver is built in this repository. |
 | **Linux Kernel Module (`Kbuild -nostdinc`) Compilation** | **Blocked / Not Implemented** | No `Kbuild` target or `<linux/types.h>` kernel header shim exists yet. |
 | **Additional Targets (`ARM64` Windows/Linux, `RISC-V`)** | **Unrun** | Not present on current CI runners (`ubuntu-24.04` x64, `windows-2025` x64/x86, `macos-15` arm64). |
+
+---
+
+## 4. Branch Disposition
+
+| Branch | Head Commit | Pull Request | Disposition |
+|---|---|---|---|
+| `work/v0.1.1` | `7fbad4d` | PR #1 (merged 2026-12-10) | Deleted remote branch on 2026-12-17 (0 commits ahead of `main`; all changes already merged). |
+| `work/v0.1.1-ledger` | `f3468b4` | PR #2 (merged 2026-12-10) | Merged and deleted. |
+| `work/v0.1.1-release-ledger` | `d56d29c` | PR #3 (merged 2026-12-10) | Merged and deleted. |
+| `work/item1-open-findings` | `986cd12` | PR #4 (merged 2026-12-11) | Merged and deleted. |
+| `work/item1-scheduled-fuzz-text` | `60cd093` | PR #5 (merged 2026-12-13) | Merged and deleted. |
