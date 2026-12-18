@@ -16,6 +16,7 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | **`main` CI (`ci.yml`, PR #4 Merge)** | `main` | 2026-12-11 | `c1608a7` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/48730680819 | **4 / 4** | Merge commit after recording `v0.1.1` release asset digests (`1/1` CTest x4, freestanding C99/C11, 60s ASan+fatal UBSan round-trip fuzz) |
 | **`main` CI (`ci.yml`, PR #5 Merge)** | `main` | 2026-12-13 | `186f361` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/49089507353 | **4 / 4** | Merge commit after scheduled-fuzz wording update (`1/1` CTest x4, freestanding C99/C11, 60s ASan+fatal UBSan round-trip fuzz) |
 | **Scheduled Fuzz (`fuzz.yml`, `schedule`)** | `main` (`schedule`) | 2026-12-13 | `186f361` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/49151447999 | **1 / 1** | First `schedule`-event 10-minute round-trip `fuzz_contract` + ASan + fatal UBSan (`391,800,750` runs in `601 s`, `0` crashes/ASan/UBSan findings) |
+| **`main` CI (`ci.yml`, PR #6 Merge)** | `main` | 2026-12-18 | `7133b67` | https://github.com/mkduncan/PeripheralLink-Contract/actions/runs/50215476075 | **4 / 4** | Merge commit after recording `49089507353`, `49151447999`, and branch disposition (`1/1` CTest x4, freestanding C99/C11, 60s ASan+fatal UBSan round-trip fuzz); wire headers unchanged from `v0.1.1` |
 
 ### Verified Release Asset Digests (`v0.1.1`)
 
@@ -61,3 +62,4 @@ Every CI and local verification run cited for `PeripheralLink-Contract` is recor
 | `work/v0.1.1-release-ledger` | `d56d29c` | PR #3 (merged 2026-12-10) | Merged and deleted. |
 | `work/item1-open-findings` | `986cd12` | PR #4 (merged 2026-12-11) | Merged and deleted. |
 | `work/item1-scheduled-fuzz-text` | `60cd093` | PR #5 (merged 2026-12-13) | Merged and deleted. |
+| `work/record-fuzz-and-main-runs` | `439c83d` | PR #6 (merged 2026-12-18 into `main` at `7133b67`) | Merged and deleted; `main` CI `50215476075` passed `4/4`. |

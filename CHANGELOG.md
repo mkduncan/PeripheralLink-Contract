@@ -4,8 +4,10 @@ All notable changes to `PeripheralLink-Contract` are documented in this file.
 
 ## [Unreleased]
 
+Wire headers (`include/pl_contract/`) are unchanged since `v0.1.1` (`8bb7423`); no new release is cut.
+
 ### Changed
-- Updated `.github/workflows/fuzz.yml`, `README.md`, `SECURITY.md`, and `docs/VERIFICATION.md` to describe `fuzz.yml` as scheduled (`workflow_dispatch` on `48478304234` until a `schedule` event fires), and added the `main` (`c1608a7`) CI run `48730680819` to `docs/VERIFICATION.md`.
+- Recorded `main` CI run `49089507353`, first `schedule`-event `fuzz.yml` run `49151447999` (2026-12-13, `391,800,750` runs, `0` findings), PR #6 merge `main` CI run `50215476075` (`7133b67`), and branch disposition entries in `docs/VERIFICATION.md`.
 
 ## [0.1.1] - 2026-12-10
 
