@@ -7,6 +7,7 @@ All notable changes to `PeripheralLink-Contract` are documented in this file.
 Wire headers (`include/pl_contract/`) are unchanged since `v0.1.1` (`8bb7423`); no new release is cut.
 
 ### Changed
+- Corrected `[0.1.0]` date in `CHANGELOG.md` from `2026-12-07` to its UTC release publication date (`2026-12-09`).
 - Recorded `main` CI run `49089507353`, first `schedule`-event `fuzz.yml` run `49151447999` (2026-12-13, `391,800,750` runs, `0` findings), PR #6 merge `main` CI run `50215476075` (`7133b67`), and branch disposition entries in `docs/VERIFICATION.md`.
 
 ## [0.1.1] - 2026-12-10
@@ -20,7 +21,7 @@ Pre-1.0 hardening, fatal UBSan, round-trip fuzzing, and workflow-built release p
 - Updated `tests/test_contract.c` version printout to report `0.1.1 conformance passed (wire PLK1 v1.0, ...)` instead of `v1.0 conformance passed`.
 - Added automated `release.yml` packaging (`linux-x64`, `windows-x64`, `macos-arm64`), `siblings.lock`, build-derived CycloneDX 1.5 SBOM / `SHA256SUMS.txt` generation, and SLSA build-provenance attestations.
 
-## [0.1.0] - 2026-12-07
+## [0.1.0] - 2026-12-09
 
 Initial pre-1.0 engineering preview (MIT License, copyright Michael Duncan).
 
